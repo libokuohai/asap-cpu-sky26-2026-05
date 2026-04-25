@@ -9,12 +9,17 @@ You can also include images in this folder and reference them in the markdown. E
 
 ## How it works
 
-Explain how your project works
+Implements a SAP-1 CPU which executes instructions from RAM
+and output state on pins.
 
 ## How to test
 
-Explain how to use your project
+1) Set CPU into program mode
+2) reset CPU
+3) write program to RAM
+4) Set CPU into run mode
+5) watch program execution
 
 ## External hardware
 
-List external hardware used in your project (e.g. PMOD, LED display, etc), if any
+Needs three 7 segment displays
