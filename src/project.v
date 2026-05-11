@@ -19,10 +19,28 @@ module tt_um_libokuohai_asap_cpu_v2 (
 );
 
   // -------------------------------------------------------------------------
+  // Reset
+  // -------------------------------------------------------------------------
+  wire ext_reset = ~rst_n;                                // raw async external reset
+
+  // Reset synchronizer: assert asynchronously the instant rst_n drops, but
+  // deassert synchronously so no flop in the design sees a recovery/removal
+  // violation when rst_n is released near a clock edge. Everything below uses
+  // rst_sync (or rst, derived from it) -- never the raw ext_reset.
+  reg rst_meta, rst_sync;
+  always @(posedge clk or posedge ext_reset) begin
+    if (ext_reset) begin
+      rst_meta <= 1'b1;
+      rst_sync <= 1'b1;
+    end else begin
+      rst_meta <= 1'b0;
+      rst_sync <= rst_meta;
+    end
+  end
+
+  // -------------------------------------------------------------------------
   // Mode / control pins
   // -------------------------------------------------------------------------
-  wire ext_reset = ~rst_n;
-
   // Synchronize external programming pins into the CPU clock domain. The UI/UIO
   // pins may be driven by switches or another board clock, so the CPU only uses
   // the synchronized copies below.
@@ -30,8 +48,8 @@ module tt_um_libokuohai_asap_cpu_v2 (
   reg [7:0] ui_sync;
   reg [7:0] uio_meta;
   reg [7:0] uio_sync;
-  always @(posedge clk or posedge ext_reset) begin
-    if (ext_reset) begin
+  always @(posedge clk or posedge rst_sync) begin
+    if (rst_sync) begin
       ui_meta  <= 8'd0;
       ui_sync  <= 8'd0;
       uio_meta <= 8'd0;
@@ -52,15 +70,24 @@ module tt_um_libokuohai_asap_cpu_v2 (
   // Program writes are edge-captured so holding WRITE high cannot repeatedly
   // rewrite RAM every CPU clock.
   reg write_reset_d;
-  always @(posedge clk or posedge ext_reset) begin
-    if (ext_reset) write_reset_d <= 1'b0;
-    else           write_reset_d <= write_reset;
+  always @(posedge clk or posedge rst_sync) begin
+    if (rst_sync) write_reset_d <= 1'b0;
+    else          write_reset_d <= write_reset;
   end
   wire write_reset_rise = write_reset & ~write_reset_d;
 
   wire prog_write = program_mode & write_reset_rise;
-  wire run_reset  = (~program_mode) & write_reset;
-  wire rst        = ext_reset | run_reset;                // active-high internal reset
+
+  // Run-mode reset: pulsing uio[7] while MODE=0 restarts the core. Register it
+  // so the internal reset (rst) stays clean and glitch-free with synchronous
+  // deassertion even though the datapath consumes it on async-reset ports. It
+  // clears only on the external reset, never on rst itself (no feedback loop).
+  reg run_reset;
+  always @(posedge clk or posedge rst_sync) begin
+    if (rst_sync) run_reset <= 1'b0;
+    else          run_reset <= (~program_mode) & write_reset;
+  end
+  wire rst = rst_sync | run_reset;                        // active-high internal reset
 
   // -------------------------------------------------------------------------
   // Halt: the HLT instruction latches `halted`; programming also freezes the
