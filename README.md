@@ -1,8 +1,14 @@
 ![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
 
-# Tiny Tapeout Verilog Project Template
+# ASAP CPU v2 — a SAP-1 CPU for Tiny Tapeout
 
-- [Read the documentation for project](docs/info.md)
+An 8-bit SAP-1-style CPU (in the spirit of Ben Eater's breadboard computer):
+4-bit program counter, 16×8 RAM, A/B registers, an adder/subtractor ALU, a
+hard-wired control unit, and an output register shown on three time-multiplexed
+7-segment displays. Programs are loaded into RAM via the GPIO in "program mode".
+
+- [Read the project datasheet](docs/info.md) for the instruction set, pinout, and how to test it.
+- The RTL lives in [`src/`](src/); the cocotb testbench in [`test/`](test/); a parallel Tang Nano 9K FPGA build in [`fpga/`](fpga/).
 
 ## What is Tiny Tapeout?
 

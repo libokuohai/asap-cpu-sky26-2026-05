@@ -1,0 +1,84 @@
+// Pin constraints for Tang Nano 9K (Gowin GW1NR-LV9QN88PC6/I5).
+//
+// VERIFY against your board revision: pin numbers are taken from the
+// Sipeed reference schematic. The clock, reset button, and onboard LED
+// pins are stable across revisions; the GPIO header pins should be
+// double-checked if anything floats.
+
+// ---- onboard ----
+IO_LOC "clk_27"   52;
+IO_PORT "clk_27"  IO_TYPE=LVCMOS33;
+
+IO_LOC "rst_btn"  4;
+IO_PORT "rst_btn" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+IO_LOC "led_n[0]" 10;
+IO_LOC "led_n[1]" 11;
+IO_LOC "led_n[2]" 13;
+IO_LOC "led_n[3]" 14;
+IO_LOC "led_n[4]" 15;
+IO_LOC "led_n[5]" 16;
+IO_PORT "led_n[0]" IO_TYPE=LVCMOS33;
+IO_PORT "led_n[1]" IO_TYPE=LVCMOS33;
+IO_PORT "led_n[2]" IO_TYPE=LVCMOS33;
+IO_PORT "led_n[3]" IO_TYPE=LVCMOS33;
+IO_PORT "led_n[4]" IO_TYPE=LVCMOS33;
+IO_PORT "led_n[5]" IO_TYPE=LVCMOS33;
+
+// ---- GPIO header: ui_in[7:0] (RAM data) ----
+IO_LOC "ui_in[0]" 25;
+IO_LOC "ui_in[1]" 26;
+IO_LOC "ui_in[2]" 27;
+IO_LOC "ui_in[3]" 28;
+IO_LOC "ui_in[4]" 29;
+IO_LOC "ui_in[5]" 30;
+IO_LOC "ui_in[6]" 31;
+IO_LOC "ui_in[7]" 32;
+IO_PORT "ui_in[0]" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+IO_PORT "ui_in[1]" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+IO_PORT "ui_in[2]" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+IO_PORT "ui_in[3]" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+IO_PORT "ui_in[4]" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+IO_PORT "ui_in[5]" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+IO_PORT "ui_in[6]" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+IO_PORT "ui_in[7]" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+
+// ---- GPIO header: uo_out[7:0] (segments + select-1) ----
+IO_LOC "uo_out[0]" 33;
+IO_LOC "uo_out[1]" 34;
+IO_LOC "uo_out[2]" 35;
+IO_LOC "uo_out[3]" 36;
+IO_LOC "uo_out[4]" 37;
+IO_LOC "uo_out[5]" 38;
+IO_LOC "uo_out[6]" 39;
+IO_LOC "uo_out[7]" 40;
+IO_PORT "uo_out[0]" IO_TYPE=LVCMOS33;
+IO_PORT "uo_out[1]" IO_TYPE=LVCMOS33;
+IO_PORT "uo_out[2]" IO_TYPE=LVCMOS33;
+IO_PORT "uo_out[3]" IO_TYPE=LVCMOS33;
+IO_PORT "uo_out[4]" IO_TYPE=LVCMOS33;
+IO_PORT "uo_out[5]" IO_TYPE=LVCMOS33;
+IO_PORT "uo_out[6]" IO_TYPE=LVCMOS33;
+IO_PORT "uo_out[7]" IO_TYPE=LVCMOS33;
+
+// ---- GPIO header: uio[7:0] (bidirectional) ----
+//   uio[0..1]: SEG SELECT 2,3 (driven as outputs by the design)
+//   uio[2..5]: ADDRESS bits (read as inputs)
+//   uio[6]:    MODE  (input)
+//   uio[7]:    WRITE / RESET (input)
+IO_LOC "uio[0]" 41;
+IO_LOC "uio[1]" 42;
+IO_LOC "uio[2]" 51;
+IO_LOC "uio[3]" 53;
+IO_LOC "uio[4]" 54;
+IO_LOC "uio[5]" 55;
+IO_LOC "uio[6]" 57;
+IO_LOC "uio[7]" 68;
+IO_PORT "uio[0]" IO_TYPE=LVCMOS33;
+IO_PORT "uio[1]" IO_TYPE=LVCMOS33;
+IO_PORT "uio[2]" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+IO_PORT "uio[3]" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+IO_PORT "uio[4]" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+IO_PORT "uio[5]" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+IO_PORT "uio[6]" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+IO_PORT "uio[7]" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;

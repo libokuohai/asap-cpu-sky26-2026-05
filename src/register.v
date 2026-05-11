@@ -1,37 +1,28 @@
+/*
+ * The A and B accumulator registers. Both load from the bus. A also feeds the
+ * bus (via the top-level mux) and, together with B, the ALU.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 `default_nettype none
+
 module register (
-    input hlt, 
-    input clk, 
-    input rst, 
-    input load_a,
-    input load_b,
-    input enable_a,
-    input enable_b,
-    input [7:0] data_in_a,
-    input [7:0] data_in_b,
-    output wire [7:0] out_a,
-    output wire [7:0] out_b,
-    output wire [7:0] alu_a,
-    output wire [7:0] alu_b
+    input  wire       clk,
+    input  wire       rst,
+    input  wire       load_a,
+    input  wire       load_b,
+    input  wire [7:0] data_in,
+    output reg  [7:0] a,
+    output reg  [7:0] b
 );
-
-    reg [7:0] a;
-    reg [7:0] b;
-
-always @(posedge clk) begin
+  always @(posedge clk) begin
     if (rst) begin
-            a <= 8'b0;
-            b <= 8'b0;
-    end else if (!hlt) begin
-        if (load_a) a <= data_in_a;
-        if (load_b) b <= data_in_b;
+      a <= 8'd0;
+      b <= 8'd0;
+    end else begin
+      if (load_a) a <= data_in;
+      if (load_b) b <= data_in;
     end
-end
-
-    assign out_a = (!hlt && enable_a) ? a : 8'bz;
-    assign out_b = (!hlt && enable_b) ? b : 8'bz;
-
-    assign alu_a = a;
-    assign alu_b = b;
-
+  end
 endmodule

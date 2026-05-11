@@ -1,27 +1,195 @@
 /*
- * Copyright (c) 2024 Your Name
+ * ASAP CPU v2 -- a SAP-1-style 8-bit CPU for Tiny Tapeout.
+ *
+ * Copyright (c) 2026 Aaron Libokuohai Bovensiepen
  * SPDX-License-Identifier: Apache-2.0
  */
 
 `default_nettype none
 
 module tt_um_libokuohai_asap_cpu_v2 (
-    input  wire [7:0] ui_in,    // Dedicated inputs
-    output wire [7:0] uo_out,   // Dedicated outputs
-    input  wire [7:0] uio_in,   // IOs: Input path
-    output wire [7:0] uio_out,  // IOs: Output path
-    output wire [7:0] uio_oe,   // IOs: Enable path (active high: 0=input, 1=output)
-    input  wire       ena,      // always 1 when the design is powered, so you can ignore it
+    input  wire [7:0] ui_in,    // RAM data byte (program mode)
+    output wire [7:0] uo_out,   // [6:0] = 7-seg {a..g}, [7] = digit select 1 (ones)
+    input  wire [7:0] uio_in,   // [7] = WRITE/RESET, [6] = MODE, [5:2] = RAM addr (program mode)
+    output wire [7:0] uio_out,  // [1] = digit select 3 (hundreds), [0] = digit select 2 (tens)
+    output wire [7:0] uio_oe,   // 1 = drive; only [1:0] are outputs here
+    input  wire       ena,      // always 1 when powered (unused)
     input  wire       clk,      // clock
-    input  wire       rst_n     // reset_n - low to reset
+    input  wire       rst_n     // active-low reset
 );
 
-  // All output pins must be assigned. If not used, assign to 0.
-  assign uo_out  = ui_in + uio_in;  // Example: ou_out is the sum of ui_in and uio_in
-  assign uio_out = 0;
-  assign uio_oe  = 0;
+  // -------------------------------------------------------------------------
+  // Mode / control pins
+  // -------------------------------------------------------------------------
+  wire        program_mode = uio_in[6];                   // 0 = run, 1 = program RAM
+  wire [3:0]  prog_addr    = uio_in[5:2];                 // RAM address while programming
+  wire        prog_write   = program_mode & uio_in[7];    // RAM write strobe (program mode)
+  wire        run_reset    = (~program_mode) & uio_in[7]; // synchronous reset (run mode)
+  wire        rst          = (~rst_n) | run_reset;        // active-high internal reset
 
-  // List all unused inputs to prevent warnings
-  wire _unused = &{ena, clk, rst_n, 1'b0};
+  // -------------------------------------------------------------------------
+  // Halt: the HLT instruction latches `halted`; programming also freezes the
+  // core. When frozen the control unit emits an all-zero (NOP) control word.
+  // -------------------------------------------------------------------------
+  reg  halted;
+  wire freeze = halted | program_mode;
+
+  // -------------------------------------------------------------------------
+  // Inter-module signals
+  // -------------------------------------------------------------------------
+  wire [3:0] pc_q;
+  wire [3:0] mar_q;
+  wire [3:0] opcode;
+  wire [3:0] operand;
+  wire [7:0] a_q;
+  wire [7:0] b_q;
+  wire [7:0] out_q;
+  wire [7:0] alu_result;
+  wire       alu_carry;
+  wire       alu_zero;
+  wire [7:0] ram_dout;
+  wire [6:0] seg;
+  wire [2:0] digit_sel;          // [0]=ones, [1]=tens, [2]=hundreds (active high)
+
+  // control word
+  wire c_hlt;  // halt
+  wire c_mi;   // MAR <- bus
+  wire c_ro;   // RAM[MAR] -> bus
+  wire c_io;   // IR operand -> bus
+  wire c_ii;   // IR <- bus
+  wire c_ai;   // A <- bus
+  wire c_ao;   // A -> bus
+  wire c_eo;   // ALU result -> bus
+  wire c_su;   // ALU subtract
+  wire c_bi;   // B <- bus
+  wire c_oi;   // OUT <- bus
+  wire c_ce;   // PC <- PC + 1
+  wire c_co;   // PC -> bus
+
+  // -------------------------------------------------------------------------
+  // Shared 8-bit bus: a priority mux over the "drive the bus" controls. The
+  // microcode only ever asserts one at a time; the priority order just gives a
+  // defined value if something ever went wrong, and keeps the design ASIC-
+  // friendly (no internal tri-states).
+  // -------------------------------------------------------------------------
+  wire [7:0] bus = c_co ? {4'b0000, pc_q}
+                 : c_ro ? ram_dout
+                 : c_io ? {4'b0000, operand}
+                 : c_ao ? a_q
+                 : c_eo ? alu_result
+                 :        8'h00;
+
+  // RAM is addressed by the MAR while running, by the address pins while programming.
+  wire [3:0] ram_addr = program_mode ? prog_addr : mar_q;
+
+  // -------------------------------------------------------------------------
+  // Control unit
+  // -------------------------------------------------------------------------
+  controller u_ctl (
+      .clk    (clk),
+      .rst    (rst),
+      .freeze (freeze),
+      .opcode (opcode),
+      .o_hlt  (c_hlt),
+      .o_mi   (c_mi),
+      .o_ro   (c_ro),
+      .o_io   (c_io),
+      .o_ii   (c_ii),
+      .o_ai   (c_ai),
+      .o_ao   (c_ao),
+      .o_eo   (c_eo),
+      .o_su   (c_su),
+      .o_bi   (c_bi),
+      .o_oi   (c_oi),
+      .o_ce   (c_ce),
+      .o_co   (c_co)
+  );
+
+  always @(posedge clk) begin
+    if (rst) halted <= 1'b0;
+    else     halted <= halted | c_hlt;
+  end
+
+  // -------------------------------------------------------------------------
+  // Datapath
+  // -------------------------------------------------------------------------
+  pc u_pc (
+      .clk (clk),
+      .rst (rst),
+      .inc (c_ce),
+      .q   (pc_q)
+  );
+
+  mar u_mar (
+      .clk  (clk),
+      .rst  (rst),
+      .load (c_mi),
+      .d    (bus[3:0]),
+      .q    (mar_q)
+  );
+
+  ir u_ir (
+      .clk     (clk),
+      .rst     (rst),
+      .load    (c_ii),
+      .d       (bus),
+      .opcode  (opcode),
+      .operand (operand)
+  );
+
+  register u_reg (
+      .clk     (clk),
+      .rst     (rst),
+      .load_a  (c_ai),
+      .load_b  (c_bi),
+      .data_in (bus),
+      .a       (a_q),
+      .b       (b_q)
+  );
+
+  alu u_alu (
+      .a      (a_q),
+      .b      (b_q),
+      .sub    (c_su),
+      .result (alu_result),
+      .carry  (alu_carry),
+      .zero   (alu_zero)
+  );
+
+  out_reg u_out (
+      .clk  (clk),
+      .rst  (rst),
+      .load (c_oi),
+      .d    (bus),
+      .q    (out_q)
+  );
+
+  ram u_ram (
+      .clk      (clk),
+      .we       (prog_write),
+      .addr     (ram_addr),
+      .data_in  (ui_in),
+      .data_out (ram_dout)
+  );
+
+  display u_disp (
+      .clk       (clk),
+      .rst       (rst),
+      .binary    (out_q),
+      .seg       (seg),
+      .digit_sel (digit_sel)
+  );
+
+  // -------------------------------------------------------------------------
+  // Pin outputs
+  // -------------------------------------------------------------------------
+  assign uo_out  = {digit_sel[0], seg};                     // [7]=sel1(ones), [6:0]=segments
+  assign uio_out = {6'b000000, digit_sel[2], digit_sel[1]}; // [1]=sel3(hundreds), [0]=sel2(tens)
+  assign uio_oe  = 8'b0000_0011;                            // only uio[1:0] are driven
+
+  // -------------------------------------------------------------------------
+  // Unused inputs / outputs (keep the linter quiet)
+  // -------------------------------------------------------------------------
+  wire _unused = &{ena, uio_in[1:0], alu_carry, alu_zero, 1'b0};
 
 endmodule
