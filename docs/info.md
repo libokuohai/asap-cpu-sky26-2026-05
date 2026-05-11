@@ -60,19 +60,24 @@ only `uio[1:0]` are driven as outputs.)
 
 `uio[6]` is the mode pin: **0 = RUN**, **1 = PROGRAM**.
 
-- In **PROGRAM** mode the CPU is frozen. The RAM is written from the pins:
-  `uio[5:2]` is the address, `ui[7:0]` is the data byte, and a rising clock
-  edge while `uio[7]` is high writes `RAM[uio[5:2]] ← ui[7:0]`.
-- In **RUN** mode `uio[7]` is a synchronous reset (clears the PC and registers;
-  RAM keeps its contents). The external `rst_n` pin resets in either mode.
+- In **PROGRAM** mode the CPU is frozen after the mode input has passed through
+  its synchronizer. The RAM is written from the pins: `uio[5:2]` is the address,
+  `ui[7:0]` is the data byte, and the synchronized rising edge of `uio[7]`
+  writes `RAM[uio[5:2]] ← ui[7:0]`. Hold address and data stable for at least
+  two clock cycles before raising `uio[7]` and until at least one clock after
+  lowering it.
+- In **RUN** mode synchronized `uio[7]` is a reset (clears the PC and registers;
+  RAM keeps its contents). The external `rst_n` pin asynchronously resets the
+  CPU/display state in either mode.
 
 ## How to test
 
 1. Hold `uio[6] = 1` (PROGRAM mode), pulse `rst_n` low then high.
 2. For each program byte: put the address on `uio[5:2]` and the data on
-   `ui[7:0]`, raise `uio[7]`, give one clock edge, lower `uio[7]`.
-3. Set `uio[6] = 0` (RUN mode) and pulse `uio[7]` high then low — this resets
-   the PC to 0 and the CPU starts running.
+   `ui[7:0]`, wait at least two clock cycles, raise `uio[7]`, wait at least two
+   clock cycles, then lower `uio[7]`.
+3. Set `uio[6] = 0` (RUN mode), wait at least two clock cycles, and pulse
+   `uio[7]` high then low — this resets the PC to 0 and the CPU starts running.
 4. Clock the design and watch the result on the 7-segment displays.
 
 Example: program `LDA 14 ; ADD 15 ; OUT ; HLT` at addresses 0–3, with

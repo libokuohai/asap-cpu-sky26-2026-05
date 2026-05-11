@@ -21,11 +21,46 @@ module tt_um_libokuohai_asap_cpu_v2 (
   // -------------------------------------------------------------------------
   // Mode / control pins
   // -------------------------------------------------------------------------
-  wire        program_mode = uio_in[6];                   // 0 = run, 1 = program RAM
-  wire [3:0]  prog_addr    = uio_in[5:2];                 // RAM address while programming
-  wire        prog_write   = program_mode & uio_in[7];    // RAM write strobe (program mode)
-  wire        run_reset    = (~program_mode) & uio_in[7]; // synchronous reset (run mode)
-  wire        rst          = (~rst_n) | run_reset;        // active-high internal reset
+  wire ext_reset = ~rst_n;
+
+  // Synchronize external programming pins into the CPU clock domain. The UI/UIO
+  // pins may be driven by switches or another board clock, so the CPU only uses
+  // the synchronized copies below.
+  reg [7:0] ui_meta;
+  reg [7:0] ui_sync;
+  reg [7:0] uio_meta;
+  reg [7:0] uio_sync;
+  always @(posedge clk or posedge ext_reset) begin
+    if (ext_reset) begin
+      ui_meta  <= 8'd0;
+      ui_sync  <= 8'd0;
+      uio_meta <= 8'd0;
+      uio_sync <= 8'd0;
+    end else begin
+      ui_meta  <= ui_in;
+      ui_sync  <= ui_meta;
+      uio_meta <= uio_in;
+      uio_sync <= uio_meta;
+    end
+  end
+
+  wire        program_mode = uio_sync[6];                 // 0 = run, 1 = program RAM
+  wire [3:0]  prog_addr    = uio_sync[5:2];               // RAM address while programming
+  wire [7:0]  prog_data    = ui_sync;                     // RAM data while programming
+  wire        write_reset  = uio_sync[7];                 // WRITE in program mode, RESET in run mode
+
+  // Program writes are edge-captured so holding WRITE high cannot repeatedly
+  // rewrite RAM every CPU clock.
+  reg write_reset_d;
+  always @(posedge clk or posedge ext_reset) begin
+    if (ext_reset) write_reset_d <= 1'b0;
+    else           write_reset_d <= write_reset;
+  end
+  wire write_reset_rise = write_reset & ~write_reset_d;
+
+  wire prog_write = program_mode & write_reset_rise;
+  wire run_reset  = (~program_mode) & write_reset;
+  wire rst        = ext_reset | run_reset;                // active-high internal reset
 
   // -------------------------------------------------------------------------
   // Halt: the HLT instruction latches `halted`; programming also freezes the
@@ -105,7 +140,7 @@ module tt_um_libokuohai_asap_cpu_v2 (
       .o_co   (c_co)
   );
 
-  always @(posedge clk) begin
+  always @(posedge clk or posedge rst) begin
     if (rst) halted <= 1'b0;
     else     halted <= halted | c_hlt;
   end
@@ -168,7 +203,7 @@ module tt_um_libokuohai_asap_cpu_v2 (
       .clk      (clk),
       .we       (prog_write),
       .addr     (ram_addr),
-      .data_in  (ui_in),
+      .data_in  (prog_data),
       .data_out (ram_dout)
   );
 
@@ -190,6 +225,6 @@ module tt_um_libokuohai_asap_cpu_v2 (
   // -------------------------------------------------------------------------
   // Unused inputs / outputs (keep the linter quiet)
   // -------------------------------------------------------------------------
-  wire _unused = &{ena, uio_in[1:0], alu_carry, alu_zero, 1'b0};
+  wire _unused = &{ena, uio_sync[1:0], alu_carry, alu_zero, 1'b0};
 
 endmodule

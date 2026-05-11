@@ -59,7 +59,7 @@ pinout:
   uio[4]: "ADDRESS BIT 3 (IN)"
   uio[5]: "ADDRESS BIT 4 (IN)"
   uio[6]: "MODE (0 = RUN, 1 = PROGRAM) (IN)"
-  uio[7]: "WRITE[PROGAM MODE] | RESET[RUN MODE] (IN)"
+  uio[7]: "WRITE[PROGRAM MODE] | RESET[RUN MODE] (IN)"
 
 # Do not change!
 yaml_version: 6

@@ -45,20 +45,37 @@ async def reset(dut):
     dut.rst_n.value = 0
     await ClockCycles(dut.clk, 5)
     dut.rst_n.value = 1
-    await ClockCycles(dut.clk, 2)
+    await ClockCycles(dut.clk, 3)      # let the input synchronizers see PROGRAM mode
+
+
+async def program_byte(dut, addr, byte):
+    """Write one byte in PROGRAM mode using the synchronized WRITE rising edge."""
+    base = 0x40 | ((addr & 0xF) << 2)
+    dut.ui_in.value = byte & 0xFF
+    dut.uio_in.value = base             # MODE=1, WRITE=0, address stable
+    await ClockCycles(dut.clk, 3)
+    dut.uio_in.value = base | 0x80      # WRITE rising edge after address/data settled
+    await ClockCycles(dut.clk, 3)
+    dut.uio_in.value = base             # re-arm WRITE edge detector
+    await ClockCycles(dut.clk, 3)
+
+
+async def start_cpu(dut):
+    """Leave program mode, pulse the synchronized run-mode reset, then start at PC=0."""
+    dut.ui_in.value = 0
+    dut.uio_in.value = 0x00            # MODE=0, RESET=0
+    await ClockCycles(dut.clk, 3)
+    dut.uio_in.value = 0x80            # MODE=0, RESET=1
+    await ClockCycles(dut.clk, 3)
+    dut.uio_in.value = 0x00            # RESET=0 -> CPU runs from the next rising edge
+    await ClockCycles(dut.clk, 3)
 
 
 async def load_program(dut, image):
     """Write {addr: byte, ...} into RAM (program mode), then start the CPU at PC=0."""
     for addr, byte in image.items():
-        dut.ui_in.value = byte & 0xFF
-        dut.uio_in.value = 0xC0 | ((addr & 0xF) << 2)   # WRITE=1, MODE=1, addr in [5:2]
-        await ClockCycles(dut.clk, 1)                   # rising edge writes mem[addr]
-    # leave program mode, pulse the run-mode reset (uio[7]) so PC starts at 0
-    dut.ui_in.value = 0
-    dut.uio_in.value = 0x80            # MODE=0 (run), RESET=1
-    await ClockCycles(dut.clk, 3)
-    dut.uio_in.value = 0x00            # RESET=0 -> CPU runs from the next rising edge
+        await program_byte(dut, addr, byte)
+    await start_cpu(dut)
 
 
 def _lit_digit(dut):
@@ -165,3 +182,51 @@ async def test_halt_holds_output(dut):
     assert first == 99
     await ClockCycles(dut.clk, 100)
     assert await read_display(dut) == first, "output changed after HLT"
+
+
+@cocotb.test()
+async def test_program_write_is_edge_triggered(dut):
+    """Holding WRITE high does not repeatedly rewrite RAM if ui_in changes."""
+    _start_clock(dut)
+    await reset(dut)
+    await program_byte(dut, 0x0, insn(LDA, 14))
+    await program_byte(dut, 0x1, insn(OUT))
+    await program_byte(dut, 0x2, insn(HLT))
+
+    addr = 14
+    base = 0x40 | (addr << 2)
+    dut.ui_in.value = 5
+    dut.uio_in.value = base
+    await ClockCycles(dut.clk, 3)
+    dut.uio_in.value = base | 0x80
+    await ClockCycles(dut.clk, 3)
+    dut.ui_in.value = 99
+    await ClockCycles(dut.clk, 6)
+    dut.uio_in.value = base
+    await ClockCycles(dut.clk, 3)
+
+    await start_cpu(dut)
+    await ClockCycles(dut.clk, 6 * 3 + 6)
+    assert await read_display(dut) == 5
+
+
+@cocotb.test()
+async def test_external_reset_is_asynchronous(dut):
+    """rst_n clears the public display state before another clock edge arrives."""
+    _start_clock(dut)
+    await reset(dut)
+    await load_program(dut, {
+        0x0: insn(LDA, 15),
+        0x1: insn(OUT),
+        0x2: insn(HLT),
+        15:  99,
+    })
+    await ClockCycles(dut.clk, 6 * 3 + 6)
+    assert await read_display(dut) == 99
+
+    await RisingEdge(dut.clk)
+    await Timer(1, unit="us")
+    dut.rst_n.value = 0
+    await Timer(100, unit="ns")
+    assert int(dut.uo_out.value) == 0xBF
+    assert int(dut.uio_out.value) & 0x03 == 0

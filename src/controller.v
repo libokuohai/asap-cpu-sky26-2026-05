@@ -42,7 +42,7 @@ module controller (
   // T-state counter: 0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 0
   // -------------------------------------------------------------------------
   reg [2:0] t;
-  always @(posedge clk) begin
+  always @(posedge clk or posedge rst) begin
     if (rst)          t <= 3'd0;
     else if (!freeze) t <= (t == 3'd5) ? 3'd0 : t + 3'd1;
   end

@@ -17,7 +17,7 @@ module ir (
     output wire [3:0] operand
 );
   reg [7:0] q;
-  always @(posedge clk) begin
+  always @(posedge clk or posedge rst) begin
     if (rst)       q <= 8'd0;
     else if (load) q <= d;
   end

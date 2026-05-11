@@ -16,7 +16,7 @@ module register (
     output reg  [7:0] a,
     output reg  [7:0] b
 );
-  always @(posedge clk) begin
+  always @(posedge clk or posedge rst) begin
     if (rst) begin
       a <= 8'd0;
       b <= 8'd0;
