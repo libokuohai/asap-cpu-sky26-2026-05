@@ -1,13 +1,15 @@
 /*
- * 3-digit decimal display for the OUT register.
+ * Decimal display driver for the OUT register.
  *
  *   binary (0..255) --double-dabble--> packed BCD --time-multiplex--> 3 digits
  *
- * Drives three external 7-segment displays. `seg[6:0]` carries the segment
- * lines {a..g} (active high) and `digit_sel` is a one-hot pick of which digit
- * is currently lit ([0]=ones, [1]=tens, [2]=hundreds, active high). The
- * multiplex advances every clock, so at the rated 1 MHz all three digits look
- * steady to the eye.
+ * Drives three discrete single-digit 7-segment displays (NOT one 3-digit
+ * module). The seven `seg[6:0]` lines {a..g} are wired in parallel to the
+ * segment pins of all three displays; `digit_sel` is a one-hot pick of which
+ * display is lit this cycle ([0]=ones, [1]=tens, [2]=hundreds). Segments and
+ * selects are active high (assumes a low-side driver transistor on each
+ * display's common-cathode pin). The lit display advances every clock, so at
+ * the rated 1 MHz all three look steady to the eye.
  *
  * SPDX-License-Identifier: Apache-2.0
  */

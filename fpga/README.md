@@ -40,8 +40,9 @@ OSS_BIN=/path/to/oss-cad-suite/bin make
 | pins 10, 11, 13, 14, 15, 16 | onboard LEDs | Mirror `uo_out[5:0]` (active-low) for live debug |
 
 The 6 onboard LEDs mirror the low six segment lines so you can see activity
-without external hardware. To attach external 7-segment displays, follow the
-mapping in `info.yaml` against pins 33–42.
+without external hardware. To attach the three discrete single-digit 7-segment
+displays (segments bussed in parallel, one select line each), follow the mapping
+in `info.yaml` against pins 33–42.
 
 > The CPU targets 1 MHz per `info.yaml`. The default divider yields ~843 kHz —
 > close enough for hardware verification. For visual single-stepping change

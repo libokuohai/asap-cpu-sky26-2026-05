@@ -41,19 +41,20 @@ until reset; the display keeps refreshing.
 
 ### Output / display
 
-The OUT register is shown as a 3-digit decimal number (0–255) on three external
-7-segment displays. `display.v` converts the value to BCD (double-dabble) and
-time-multiplexes the three digits:
+The OUT register is shown as a decimal number (0–255) across **three discrete
+single-digit 7-segment displays** — three separate parts, not one 3-digit
+module. `display.v` converts the value to BCD (double-dabble) and time-
+multiplexes the digits over a shared segment bus:
 
-- `uo[6:0]` — segment lines `a`…`g`, active high (`uo[0]` = `a` = "SEG 1", …,
-  `uo[6]` = `g` = "SEG 7").
-- `uo[7]` — digit select 1 (**ones**), active high.
-- `uio[0]` — digit select 2 (**tens**), active high.
-- `uio[1]` — digit select 3 (**hundreds**), active high.
+- `uo[6:0]` — segment lines `a`…`g`, wired in parallel to all three displays,
+  active high (`uo[0]` = `a` = "SEG 1", …, `uo[6]` = `g` = "SEG 7").
+- `uo[7]` — digit select 1 → the **ones** display, active high.
+- `uio[0]` — digit select 2 → the **tens** display, active high.
+- `uio[1]` — digit select 3 → the **hundreds** display, active high.
 
 Exactly one digit-select line is high at a time and it advances every clock, so
-at the rated 1 MHz all three digits look rock-steady. (`uio_oe` is `0x03`: only
-`uio[1:0]` are driven as outputs.)
+at the rated 1 MHz all three displays look rock-steady. (`uio_oe` is `0x03`:
+only `uio[1:0]` are driven as outputs.)
 
 ### Programming the RAM
 
@@ -81,11 +82,14 @@ The cocotb testbench in `test/` exercises exactly this kind of sequence
 
 ## External hardware
 
-Three 7-segment displays, common-cathode style: connect each digit-select line
-(`uo[7]`, `uio[0]`, `uio[1]`) to one display's common cathode through a driver
-transistor, and tie the seven segment lines (`uo[6:0]`) to all three displays
-in parallel; segments and selects are active high. With no external hardware
-you can still watch the multiplexed segment pattern on the GPIO, or wire LEDs.
-To drive the program-mode inputs you also need eight data switches (`ui[7:0]`),
-four address switches (`uio[5:2]`), and the mode / write-reset switches
-(`uio[6]`, `uio[7]`).
+Three single-digit common-cathode 7-segment displays (three separate parts, not
+one 3-digit module). Wire the seven segment lines `uo[6:0]` to the matching
+segment pins (`a`…`g`) of all three displays in parallel. Route each display's
+common-cathode pin to ground through a low-side NPN transistor whose base is
+driven by that display's select line: `uo[7]` for the ones digit, `uio[0]` for
+tens, `uio[1]` for hundreds. Segments and selects are active high — if your
+displays are common-anode, invert the segment and select lines instead. With no
+external hardware you can still watch the multiplexed segment pattern on the
+GPIO, or wire plain LEDs. To drive the program-mode inputs you also need eight
+data switches (`ui[7:0]`), four address switches (`uio[5:2]`), and the mode /
+write-reset switches (`uio[6]`, `uio[7]`).
